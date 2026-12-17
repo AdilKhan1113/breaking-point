@@ -187,3 +187,35 @@ def test_study_that_cannot_hold():
     _, imp, _ = analyse(g)
     assert imp["A"].p == 0.0
     assert imp["A"].p_if_holds == pytest.approx(1.0)  # intervention fallback
+
+
+def test_explaining_away_can_make_birnbaum_negative():
+    """Hypothesis found this: after S0 fails, S5 holding points the blame at g1, hurting S6."""
+    data = {
+        "version": 1,
+        "title": "explaining away",
+        "conclusion": {"id": "T", "text": "t", "gate": "AND"},
+        "claims": [
+            {"id": "C0", "text": "c0", "gate": "AND", "supports": ["C1"]},
+            {"id": "C1", "text": "c1", "gate": "OR", "supports": ["T"]},
+        ],
+        "studies": [
+            {"id": "S0", "text": "s0", "p": 0.28125, "groups": ["g0", "g1"], "supports": ["C0"]},
+            {"id": "S1", "text": "s1", "p": 0.5, "supports": ["C1"]},
+            {"id": "S2", "text": "s2", "p": 0.5, "supports": ["T"]},
+            {"id": "S3", "text": "s3", "p": 0.5, "supports": ["C0"]},
+            {"id": "S4", "text": "s4", "p": 0.5, "supports": ["C0"]},
+            {"id": "S5", "text": "s5", "p": 0.375, "groups": ["g0"], "supports": ["C0"]},
+            {"id": "S6", "text": "s6", "p": 0.375, "groups": ["g1"], "supports": ["C1"]},
+        ],
+        "groups": {"g0": {"shock": 0.25}, "g1": {"shock": 0.25}},
+    }
+    g = compile_graph(map_from_data(data))
+    _, imp, _ = analyse(g, failed=["S0"], model="correlated")
+    assert imp["S5"].birnbaum < 0
+    assert imp["S5"].replication_value == pytest.approx(
+        2 * imp["S5"].p * (1 - imp["S5"].p) * abs(imp["S5"].birnbaum)
+    )
+    # without the observation, positive association holds again
+    _, imp0, _ = analyse(g, model="correlated")
+    assert all(r.birnbaum >= -1e-15 for r in imp0.values())

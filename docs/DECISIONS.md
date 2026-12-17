@@ -19,4 +19,6 @@ One line each: the decision, then the reason. Larger issues with the spec are in
 - **Pydantic models use `extra="forbid"`.** A misspelt key (`suports`) is caught instead of silently ignored.
 - **The TODO guard scans parsed YAML values, not comments.** Comments may legitimately explain how to fill a TODO.
 - **Path sets are reported in study space only.** Under correlation, a path set just adds "and none of its shocks happen", which adds no information.
+- **Replication value uses |I_B|.** With an observed failure in the correlated model, explaining away can make Birnbaum importance negative (found by the hypothesis test against brute force); 2pq·|I_B| is the expected absolute change in every case.
+- **Monte Carlo coverage on the pre-fixed seeds 0–99: 94 of 100 intervals covered the exact value** (bar 93, nominal 95). Seeds were not tuned.
 - **Cut-set ranking ties broken by member ids.** Makes output deterministic for golden tests and the UI.

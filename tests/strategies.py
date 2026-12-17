@@ -104,3 +104,68 @@ def argument_maps(
         "groups": groups,
     }
     return ArgumentMap.model_validate(data)
+
+
+def random_map(
+    seed: int, max_studies: int = 12, max_claims: int = 6, with_groups: bool = True
+) -> ArgumentMap:
+    """A random valid map from a NumPy seed (deterministic, for seed-list tests).
+
+    Same construction as :func:`argument_maps`: claims take earlier nodes as children, every
+    orphan gets a later parent, trust values stay inside the shock calibration limit.
+    """
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    n = int(rng.integers(2, max_studies + 1))
+    m = int(rng.integers(0, max_claims + 1))
+    studies = [f"S{i}" for i in range(n)]
+    claims = [f"C{i}" for i in range(m)]
+    gates = [*claims, "T"]
+    children: dict[str, list[str]] = {}
+    for i, g in enumerate(gates):
+        pool = studies + (claims[:i] if g != "T" else claims)
+        size = int(rng.integers(1, min(5, len(pool)) + 1))
+        children[g] = [str(x) for x in rng.choice(pool, size=size, replace=False)]
+    used = {c for kids in children.values() for c in kids}
+    for node in studies + claims:
+        if node not in used:
+            later = gates[gates.index(node) + 1 :] if node in claims else gates
+            children[str(rng.choice(later))].append(node)
+    parents: dict[str, list[str]] = {}
+    for g, kids in children.items():
+        for c in kids:
+            parents.setdefault(c, []).append(g)
+
+    def gate_spec(g: str) -> dict:
+        kind = str(rng.choice(["AND", "OR", "KOFN"]))
+        spec: dict = {"id": g, "text": g, "gate": kind}
+        if kind == "KOFN":
+            spec["k"] = int(rng.integers(1, len(children[g]) + 1))
+        return spec
+
+    groups: dict[str, dict] = {}
+    member: dict[str, list[str]] = {s: [] for s in studies}
+    if with_groups:
+        for j in range(int(rng.integers(1, 4))):
+            groups[f"g{j}"] = {"shock": float(rng.uniform(0.0, 0.3))}
+        for s in studies:
+            k = int(rng.integers(0, 3))
+            member[s] = sorted({str(x) for x in rng.choice(sorted(groups), size=k)}) if k else []
+
+    def p_for(s: str) -> float:
+        cap = math.prod(1.0 - groups[g]["shock"] for g in member[s])
+        return float(rng.uniform(0.05, 0.95)) * cap
+
+    data = {
+        "version": 1,
+        "title": f"random {seed}",
+        "conclusion": gate_spec("T"),
+        "claims": [{**gate_spec(c), "supports": parents.get(c, [])} for c in claims],
+        "studies": [
+            {"id": s, "text": s, "p": p_for(s), "groups": member[s], "supports": parents.get(s, [])}
+            for s in studies
+        ],
+        "groups": groups,
+    }
+    return ArgumentMap.model_validate(data)

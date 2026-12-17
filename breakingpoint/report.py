@@ -45,6 +45,7 @@ from breakingpoint.cutsets import (
 from breakingpoint.exact import Conditioned, compile_model
 from breakingpoint.importance import StudyImportance, importance
 from breakingpoint.model import ArgumentGraph, ArgumentMap, compile_graph
+from breakingpoint.structure import phi
 
 Mode = Literal["exact", "montecarlo", "auto"]
 
@@ -269,10 +270,20 @@ def breaking_point_sentence(
     n_corr: int | None,
     corr_top: list[RankedSet],
     any_failed: bool,
+    searched_up_to: int | None = None,
 ) -> str:
-    """Plain-English statement of the breaking point."""
+    """Plain-English statement of the breaking point.
+
+    ``searched_up_to`` is set when cut sets were only searched up to that size (Monte Carlo
+    fallback); finding none then means "more than that", not "none at all".
+    """
     if n_ind == 0:
         return "The conclusion has already collapsed: the studies marked as failed bring it down."
+    if n_ind is None and searched_up_to is not None:
+        return (
+            f"No set of {searched_up_to} or fewer studies brings this conclusion down; "
+            "the exact breaking point is larger (the map was too big to count it exactly)."
+        )
     if n_ind is None:
         return "No combination of study failures can bring this conclusion down."
     more = " more" if any_failed else ""
@@ -314,8 +325,15 @@ def _replication_reason(
 
 
 def _joint_failure_probability(cond: Conditioned, members: Iterable[str]) -> float:
-    """P(every member fails | E): a study member fails for any reason; a shock happens."""
+    """P(every member fails | E): a study member fails for any reason; a shock happens.
+
+    Without active shocks the members are independent (also given the evidence, which only
+    involves other studies), so the probability is a plain product; otherwise it is read off a
+    small BDD conjunction.
+    """
     cm = cond.cm
+    if not cm.model.shock_groups():
+        return _independent_product(cm.model, members, hold=False)
     bdd = cm.bdd
     f = TRUE
     for e in members:
@@ -506,11 +524,14 @@ def _analyze_exact(
         cut_ind_family, lambda c: _independent_product(ind_model, c, False), cap
     )
     cut_ind = _ranked(graph, cut_ind_family_ranked)
-    cut_corr_family = bdd_cut_sets(cm_corr, failed)
-    cut_corr_ranked = _rank(
-        cut_corr_family, lambda c: _joint_failure_probability(cond_corr, c), cap
-    )
-    cut_corr = _ranked(graph, cut_corr_ranked)
+    if corr_model.shock_groups():
+        cut_corr_family = bdd_cut_sets(cm_corr, failed)
+        cut_corr_ranked = _rank(
+            cut_corr_family, lambda c: _joint_failure_probability(cond_corr, c), cap
+        )
+        cut_corr = _ranked(graph, cut_corr_ranked)
+    else:  # no active shocks: the correlated model is the independent one
+        cut_corr_ranked, cut_corr = cut_ind_family_ranked, cut_ind
     path_family = bdd_path_sets(cm_ind, failed)
     path_ranked = _rank(path_family, lambda c: _independent_product(ind_model, c, True), cap)
 
@@ -586,6 +607,8 @@ def _analyze_montecarlo(
             )
 
     max_order = 4
+    # if φ holds even with every study failed, there is no cut set of any size
+    never_fails = phi(graph, dict.fromkeys(graph.studies, False))
     cut_ind_m = mocus(graph, ind_model, "cut", failed, max_order=max_order, max_sets=200_000)
     cut_corr_m = mocus(graph, corr_model, "cut", failed, max_order=max_order, max_sets=200_000)
     path_m = mocus(graph, ind_model, "path", failed, max_order=8, max_sets=200_000)
@@ -639,7 +662,9 @@ def _analyze_montecarlo(
         },
         breaking_point_number=n_ind,
         breaking_point_number_correlated=n_corr,
-        breaking_point_sentence=breaking_point_sentence(n_ind, n_corr, cut_corr, bool(failed)),
+        breaking_point_sentence=breaking_point_sentence(
+            n_ind, n_corr, cut_corr, bool(failed), searched_up_to=None if never_fails else max_order
+        ),
         min_cut_sets=cut_ind,
         min_cut_sets_correlated=cut_corr,
         total_cut_sets=cut_ind_r.total,

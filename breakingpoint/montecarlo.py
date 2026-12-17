@@ -207,7 +207,7 @@ def importance(
                 if s in c:
                     involving |= np.logical_and.reduce([~est.studies[x] for x in c])
             fv = float(np.count_nonzero(involving)) / n / Q if n else None
-        rv = None if ib is None else 2 * p * (1 - p) * ib
+        rv = None if ib is None else 2 * p * (1 - p) * abs(ib)
         rows.append(StudyImportance(s, p, p1, p0, ib, crit, fv, raw, rrw, rv, undefined=undefined))
 
     ranked = sorted(

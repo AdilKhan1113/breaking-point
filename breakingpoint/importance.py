@@ -20,7 +20,12 @@ fixed to 1 and 0. In general they are conditional probabilities; that keeps the 
 | Replication value | 2 · p · q · I_B |
 
 The replication value is the expected absolute change in P from learning whether i holds:
-``P₁ − P = q·I_B`` and ``P₀ − P = −p·I_B``, so ``E|ΔP| = p·q·I_B + q·p·I_B = 2pq·I_B``.
+``P₁ − P = q·I_B`` and ``P₀ − P = −p·I_B``, so ``E|ΔP| = p·q·|I_B| + q·p·|I_B| = 2pq·|I_B|``.
+Without observed failures the model is positively associated (every event is an increasing
+function of independent basic events), so I_B ≥ 0 and the absolute value changes nothing. Once
+a failure is observed in the correlated model, "explaining away" can make I_B negative: if S0
+(groups g0 and g1) failed and S5 (g0 only) turns out to hold, the g1 shock becomes the likelier
+cause, which drags down the other g1 studies. Hence the |I_B|.
 
 A measure whose formula divides by zero is reported as ``None`` with a reason, never as
 ``inf`` or ``NaN``.
@@ -255,7 +260,7 @@ def importance(
         else:
             fv = 0.0
 
-        rv = None if ib is None or p_i is None or q_i is None else 2.0 * p_i * q_i * ib
+        rv = None if ib is None or p_i is None or q_i is None else 2.0 * p_i * q_i * abs(ib)
         results.append(
             StudyImportance(s, p_i, p1, p0, ib, crit, fv, raw, rrw, rv, undefined=undefined)
         )

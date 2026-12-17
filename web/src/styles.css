@@ -720,6 +720,39 @@ abbr {
   color: var(--ink-2);
 }
 
+details.uncertainty {
+  margin-top: 1rem;
+}
+
+.histogram {
+  margin: 0.5rem 0 0;
+}
+
+.histogram-plot {
+  position: relative;
+}
+
+.histogram svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.axis-label {
+  font-size: 10px;
+  fill: #555555;
+}
+
+.histogram-tip {
+  top: 28px;
+  transform: translate(-50%, 0);
+  white-space: nowrap;
+}
+
+.table-view {
+  font-size: 0.85rem;
+}
+
 /* ---- editor ------------------------------------------------------------------------- */
 .editor-actions {
   display: flex;

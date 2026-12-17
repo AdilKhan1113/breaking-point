@@ -50,6 +50,7 @@ from breakingpoint.exact import Conditioned, compile_model
 from breakingpoint.importance import StudyImportance, importance
 from breakingpoint.model import ArgumentGraph, ArgumentMap, compile_graph
 from breakingpoint.structure import phi
+from breakingpoint.uncertainty import draw_trust, uncertainty
 
 Mode = Literal["exact", "montecarlo", "auto"]
 
@@ -69,6 +70,25 @@ class AnalysisOptions(BaseModel):
     cut_set_cap: int = Field(default=DEFAULT_CAP, ge=1, le=5_000)
     max_bdd_nodes: int = Field(default=DEFAULT_MAX_NODES, ge=100, le=5_000_000)
     ordering: Literal["dfs", "bfs", "declared"] = "dfs"
+    uncertainty: bool = Field(
+        default=False, description="Run two-level sampling over the studies' Beta priors."
+    )
+    uncertainty_draws: int = Field(default=2_000, ge=100, le=20_000)
+
+
+class UncertaintyOut(BaseModel):
+    """Distribution of P(conclusion holds) over draws of the Beta-distributed trust scores."""
+
+    draws: int
+    seed: int
+    mean: float
+    p05: float
+    p50: float
+    p95: float
+    histogram_edges: list[float]
+    histogram_counts: list[int]
+    uncertain_studies: list[str]
+    truncated_priors: dict[str, float]
 
 
 class SetMember(BaseModel):
@@ -203,6 +223,7 @@ class AnalysisResult(BaseModel):
     collapsed: bool
     warnings: list[str]
     elapsed_ms: float
+    uncertainty: dict[str, UncertaintyOut] | None = None
 
 
 class AnalysisError(ValueError):
@@ -417,6 +438,10 @@ def analyze(
             )
     if result is None:
         result = _analyze_montecarlo(graph, scenario, ind_model, corr_model, options, warnings)
+        if options.uncertainty:
+            result.warnings.append(
+                "Uncertainty sampling needs the exact engine and was skipped for this map."
+            )
     result.elapsed_ms = round(1000 * (time.perf_counter() - started), 2)
     return result
 
@@ -565,6 +590,23 @@ def _analyze_exact(
     path_ranked = rank_sets(path_family, SetWeights.independent(hold_p), cap)
 
     rows = importance(cond_corr, cut_ind_family, study_space=cm_ind)
+    spread: dict[str, UncertaintyOut] | None = None
+    if options.uncertainty:
+        spread = {}
+        trust = draw_trust(graph, scenario, options.uncertainty_draws, options.seed)
+        for name, cond in (("independent", cond_ind), ("correlated", cond_corr)):
+            summary = uncertainty(cond, trust)
+            if summary is not None:
+                spread[name] = UncertaintyOut(**asdict(summary))
+        if not spread:
+            spread = None
+            warnings.append("No study has a Beta prior, so there is no uncertainty to sample.")
+        for study, share in trust.outside.items():
+            limit = max_trust(graph, scenario.shocks, study)
+            warnings.append(
+                f"{study}'s prior puts {100 * share:.0f}% of its weight above {100 * limit:.0f}%, "
+                "the most its shared-flaw shocks allow, so its draws were restricted to that range."
+            )
     nodes, limits, any_active = _common(graph, scenario, corr_model)
     n_ind = cut_ind_family_ranked.min_size
     n_corr = cut_corr_ranked.min_size
@@ -608,6 +650,7 @@ def _analyze_exact(
         collapsed=p_corr <= 0.0 and n_ind == 0,
         warnings=warnings,
         elapsed_ms=0.0,
+        uncertainty=spread,
     )
 
 

@@ -26,26 +26,31 @@ studies:
     text: "Lab study A (fictional)"
     p: 0.8
     groups: [lab:north, method:self-report]
+    beta: { alpha: 8, beta: 2 }   # uncertainty about p (mean = p), used by the uncertainty view
     supports: [L1]
   - id: S2
     text: "Lab study B (fictional)"
     p: 0.8
     groups: [lab:north]
+    beta: { alpha: 16, beta: 4 }   # uncertainty about p (mean = p), used by the uncertainty view
     supports: [L1]
   - id: S3
     text: "Field study C (fictional)"
     p: 0.7
     groups: [dataset:panel-x, method:self-report]
+    beta: { alpha: 7, beta: 3 }   # uncertainty about p (mean = p), used by the uncertainty view
     supports: [L2]
   - id: S4
     text: "Field study D (fictional)"
     p: 0.75
     groups: [dataset:panel-x]
+    beta: { alpha: 9, beta: 3 }   # uncertainty about p (mean = p), used by the uncertainty view
     supports: [L2]
   - id: S5
     text: "Field study E (fictional)"
     p: 0.6
     groups: [dataset:panel-x]
+    beta: { alpha: 3, beta: 2 }   # uncertainty about p (mean = p), used by the uncertainty view
     supports: [L2, L1]   # shared: supports both lines
 groups:
   lab:north: { shock: 0.10, text: "Same lab, same analysis pipeline (fictional)" }

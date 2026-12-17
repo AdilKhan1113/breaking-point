@@ -40,6 +40,7 @@ export default function App() {
   const [examples, setExamples] = useState<{ name: string; title: string }[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [wantUncertainty, setWantUncertainty] = useState(false);
   const [restorable] = useState(loadLocal);
 
   const map = useMemo(() => (yamlText ? parseYaml(yamlText).map : null), [yamlText]);
@@ -86,7 +87,7 @@ export default function App() {
       controller.current = ctl;
       setLoading(true);
       const slowTimer = window.setTimeout(() => setSlow(true), 3000);
-      analyze(yamlText, settings, ctl.signal)
+      analyze(yamlText, settings, ctl.signal, wantUncertainty)
         .then((r) => {
           setResult(r);
           setError(null);
@@ -104,7 +105,7 @@ export default function App() {
         });
     }, 90);
     return () => window.clearTimeout(timer);
-  }, [yamlText, settings]);
+  }, [yamlText, settings, wantUncertainty]);
 
   // ---- live validation of the editor draft ----------------------------------------------
   useEffect(() => {
@@ -303,7 +304,14 @@ export default function App() {
                     Click a study to mark it as failed. Hover any node to trace its path to the conclusion.
                   </p>
                 </section>
-                <VerdictPanel result={result} loading={loading} onFailSet={onFailSet} />
+                <VerdictPanel
+                  result={result}
+                  loading={loading}
+                  onFailSet={onFailSet}
+                  hasPriors={map.studies.some((s) => s.beta)}
+                  uncertaintyOn={wantUncertainty}
+                  onUncertainty={() => setWantUncertainty(true)}
+                />
               </div>
             )}
           </>

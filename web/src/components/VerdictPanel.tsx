@@ -1,10 +1,14 @@
 import { num, pct, pct1 } from "../format";
 import type { AnalysisResult, ImportanceRow, RankedSet } from "../types";
+import { UncertaintyView } from "./UncertaintyView";
 
 interface Props {
   result: AnalysisResult;
   loading: boolean;
   onFailSet: (set: RankedSet) => void;
+  hasPriors: boolean;
+  uncertaintyOn: boolean;
+  onUncertainty: () => void;
 }
 
 const MEANING: Record<string, string> = {
@@ -25,7 +29,7 @@ const COLUMNS: { key: keyof ImportanceRow; label: string }[] = [
   { key: "replication_value", label: "Replication value" },
 ];
 
-export function VerdictPanel({ result, loading, onFailSet }: Props) {
+export function VerdictPanel({ result, loading, onFailSet, hasPriors, uncertaintyOn, onUncertainty }: Props) {
   const p = result.p_holds_correlated;
   const collapsed = result.collapsed || p <= 0;
   const cuts = result.min_cut_sets_correlated.slice(0, 5);
@@ -117,6 +121,14 @@ export function VerdictPanel({ result, loading, onFailSet }: Props) {
           </ol>
         )}
       </section>
+
+      <UncertaintyView
+        available={hasPriors && !collapsed}
+        enabled={uncertaintyOn}
+        data={result.uncertainty?.correlated}
+        pointEstimate={result.p_holds_correlated}
+        onEnable={onUncertainty}
+      />
 
       <details className="importance">
         <summary>All importance measures</summary>

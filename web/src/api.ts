@@ -51,10 +51,16 @@ export function toOptions(settings: Settings): Record<string, unknown> {
   };
 }
 
-export function analyze(yaml: string, settings: Settings, signal?: AbortSignal): Promise<AnalysisResult> {
+export function analyze(
+  yaml: string,
+  settings: Settings,
+  signal?: AbortSignal,
+  withUncertainty = false,
+): Promise<AnalysisResult> {
+  const options = { ...toOptions(settings), ...(withUncertainty ? { uncertainty: true } : {}) };
   return request<AnalysisResult>("/analyze", {
     method: "POST",
-    body: JSON.stringify({ yaml, options: toOptions(settings) }),
+    body: JSON.stringify({ yaml, options }),
     signal,
   });
 }

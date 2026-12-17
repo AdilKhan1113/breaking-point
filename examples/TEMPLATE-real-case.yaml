@@ -1,0 +1,111 @@
+# ==============================================================================================
+# TEMPLATE for a real scientific debate. Fill it in by hand from primary sources.
+#
+# Breaking Point refuses to load this file while any value still contains "TODO". That is
+# deliberate: nothing in this template states what any real study found. Every title, citation,
+# DOI, trust score and correlation below must come from you, from sources you have read.
+#
+# Suggested debate: the "ego depletion" literature in social psychology, which asks whether
+# exerting self-control on one task makes people worse at a following self-control task. It
+# suits this tool because the evidence comes in distinct lines (many small laboratory studies,
+# meta-analyses, and later large replication efforts) that share labs, tasks and methods.
+# You can use the same structure for any other debate.
+#
+# ----------------------------------------------------------------------------------------------
+# HOW TO CHOOSE A TRUST SCORE p (the probability that a study's finding holds)
+#
+# There is no single right rubric. Pick one, write it down in `notes`, and apply it the same way
+# to every study, so the comparison between studies is fair. One possible starting point:
+#
+#   start        0.50 for a single study with an unremarkable design
+#   raise it if  the study was pre-registered (hypotheses and analysis fixed in advance)
+#                the sample is large for the field, or a power analysis is reported
+#                data and code are openly available and someone has re-run the analysis
+#                an independent, direct replication was attempted and succeeded
+#   lower it if  the reported result sits just below the significance threshold
+#                the analysis had many undisclosed choices ("garden of forking paths")
+#                an independent, direct replication was attempted and failed
+#                the effect depends on a manipulation that later work found unreliable
+#
+# Keep values away from exactly 0 and 1 unless you are certain; the importance measures are
+# most informative in between. If you are unsure, add a Beta prior (beta: {alpha, beta}) whose
+# mean is close to p; a wider prior (smaller alpha + beta) means more uncertainty.
+#
+# HOW TO CHOOSE SHARED FLAWS (groups)
+#
+# Put studies in the same group when one flaw could break all of them at once: the same lab and
+# analysis pipeline, the same dataset or participant pool, or the same experimental task. The
+# shock is your probability that such a shared flaw exists. Start small (0.05 to 0.15) and use
+# the sliders to see how much the conclusion depends on it. The app will tell you if a shock is
+# larger than a study's trust allows.
+# ==============================================================================================
+version: 1
+title: "TODO: the question, e.g. a one-line statement of the claim being tested"
+description: "TODO: one or two sentences on the debate and which sources you used"
+
+conclusion:
+  id: C
+  text: "TODO: the conclusion, stated as a claim that can hold or fail"
+  gate: OR            # OR = any line of evidence is enough; AND = all are needed
+
+claims:
+  - id: L1
+    text: "TODO: first line of evidence (for example, the original laboratory experiments)"
+    gate: KOFN        # at least k of its studies must hold
+    k: 2              # adjust to your judgement once the studies are listed
+    supports: [C]
+  - id: L2
+    text: "TODO: second line of evidence (for example, meta-analytic estimates)"
+    gate: OR
+    supports: [C]
+  - id: L3
+    text: "TODO: third line of evidence (for example, large pre-registered replications)"
+    gate: AND
+    supports: [C]
+
+studies:
+  # Copy this block once per study. Keep ids short (S1, S2, …) and put the full reference in
+  # `citation`.
+  - id: S1
+    text: "TODO: short label, e.g. first author, year and task"
+    citation: "TODO: full reference, copied from the paper"
+    doi: "TODO: DOI, or delete this line if there is none"
+    url: "TODO: link to the paper or its record, or delete this line"
+    p: TODO           # trust score between 0 and 1, from your rubric above
+    notes: "TODO: why you chose this p (design, sample, pre-registration, replications)"
+    groups: [lab:TODO]
+    supports: [L1]
+  - id: S2
+    text: "TODO: short label"
+    citation: "TODO: full reference"
+    p: TODO
+    notes: "TODO: reasoning for p"
+    groups: [lab:TODO, task:TODO]
+    supports: [L1]
+  - id: S3
+    text: "TODO: short label"
+    citation: "TODO: full reference"
+    p: TODO
+    notes: "TODO: reasoning for p"
+    groups: [task:TODO]
+    supports: [L1, L2]  # a study can support more than one line
+  - id: S4
+    text: "TODO: short label, e.g. a meta-analysis"
+    citation: "TODO: full reference"
+    p: TODO
+    notes: "TODO: reasoning for p, including any bias-correction concerns"
+    supports: [L2]
+  - id: S5
+    text: "TODO: short label, e.g. a multi-site replication"
+    citation: "TODO: full reference"
+    p: TODO
+    notes: "TODO: reasoning for p"
+    supports: [L3]
+
+groups:
+  lab:TODO:
+    shock: TODO       # probability of one flaw shared by every study from this lab
+    text: "TODO: what the studies share"
+  task:TODO:
+    shock: TODO       # probability that the shared task or manipulation is itself flawed
+    text: "TODO: what the studies share"

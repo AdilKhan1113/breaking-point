@@ -454,6 +454,20 @@ def validate_map(m: ArgumentMap) -> ValidationReport:
                 )
             )
 
+    for i, s in enumerate(m.studies):
+        if s.beta is not None:
+            mean = s.beta.alpha / (s.beta.alpha + s.beta.beta)
+            if abs(mean - s.p) > 0.05:
+                warnings.append(
+                    Issue(
+                        "warning",
+                        "beta_mean",
+                        f"{s.id}'s Beta prior has mean {mean:.2f} but p is {s.p:.2f}; the point "
+                        "value is used for the main figures and the prior only for uncertainty",
+                        f"studies[{i}].beta",
+                    )
+                )
+
     used_groups: set[str] = set()
     for i, s in enumerate(m.studies):
         for j, g in enumerate(s.groups):

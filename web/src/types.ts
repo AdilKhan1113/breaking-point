@@ -138,6 +138,20 @@ export interface AnalysisResult {
   collapsed: boolean;
   warnings: string[];
   elapsed_ms: number;
+  uncertainty?: Record<string, Uncertainty> | null;
+}
+
+export interface Uncertainty {
+  draws: number;
+  seed: number;
+  mean: number;
+  p05: number;
+  p50: number;
+  p95: number;
+  histogram_edges: number[];
+  histogram_counts: number[];
+  uncertain_studies: string[];
+  truncated_priors: Record<string, number>;
 }
 
 /** What the user has changed on top of the map's own values. */

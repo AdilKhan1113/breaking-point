@@ -290,24 +290,61 @@ class BDD:
 
         ``p`` has shape ``(num_vars, m)``; the result has shape ``(m,)``. Same recursion as
         :meth:`probability` with NumPy arrays in place of floats: O(|f| · m), with a single
-        Python-level pass over the BDD. Used for two-level (Beta) uncertainty sampling.
+        Python-level pass over the BDD. Used for two-level (Beta) uncertainty sampling and for
+        mixtures over shock combinations.
         """
+        return self.probability_batch_many([f], p)[f]
+
+    def probability_batch_many(
+        self, roots: Iterable[int], p: NDArray[np.float64]
+    ) -> dict[int, NDArray[np.float64]]:
+        """:meth:`probability_batch` for several roots in one pass, sharing common nodes."""
+        roots = list(roots)
         m = p.shape[1]
         memo: dict[int, NDArray[np.float64]] = {
             FALSE: np.zeros(m, dtype=np.float64),
             TRUE: np.ones(m, dtype=np.float64),
         }
-        order = self._postorder(f)
-        for g in order:
+        for g in self._postorder(*roots):
             pv = p[self._var[g]]
             memo[g] = pv * memo[self._hi[g]] + (1.0 - pv) * memo[self._lo[g]]
-        return memo[f]
+        return {r: memo[r] for r in roots}
 
-    def _postorder(self, f: int) -> list[int]:
-        """Internal nodes reachable from ``f``, children before parents (iterative DFS)."""
+    def derivatives(self, f: int, p: Sequence[float]) -> tuple[float, dict[int, float]]:
+        """P(f) and its partial derivative ∂P/∂p_v for every level v, in two passes. O(|f|).
+
+        P(f) is multilinear in each p_v, so ∂P/∂p_v = P(f | v = 1) − P(f | v = 0): this is
+        Birnbaum importance, and it gives both cofactors at once:
+        P(f | v = 1) = P + (1 − p_v)·∂P/∂p_v and P(f | v = 0) = P − p_v·∂P/∂p_v.
+
+        Pass 1 (bottom-up) computes P at every node. Pass 2 (top-down) computes the probability
+        R(n) of reaching each node; then ∂P/∂p_v = Σ over nodes n testing v of
+        R(n)·(P(hi(n)) − P(lo(n))). Paths that skip v don't depend on p_v and add nothing.
+        """
+        order = self._postorder(f)
+        prob: dict[int, float] = {FALSE: 0.0, TRUE: 1.0}
+        for g in order:
+            pv = p[self._var[g]]
+            prob[g] = pv * prob[self._hi[g]] + (1.0 - pv) * prob[self._lo[g]]
+        reach: dict[int, float] = {f: 1.0}
+        grad: dict[int, float] = {}
+        for g in reversed(order):  # parents before children
+            r = reach.get(g, 0.0)
+            v = self._var[g]
+            pv = p[v]
+            lo, hi = self._lo[g], self._hi[g]
+            grad[v] = grad.get(v, 0.0) + r * (prob[hi] - prob[lo])
+            if lo > TRUE:
+                reach[lo] = reach.get(lo, 0.0) + r * (1.0 - pv)
+            if hi > TRUE:
+                reach[hi] = reach.get(hi, 0.0) + r * pv
+        return prob[f], grad
+
+    def _postorder(self, *roots: int) -> list[int]:
+        """Internal nodes reachable from ``roots``, children before parents (iterative DFS)."""
         out: list[int] = []
         seen: set[int] = set()
-        stack: list[tuple[int, bool]] = [(f, False)]
+        stack: list[tuple[int, bool]] = [(r, False) for r in reversed(roots)]
         while stack:
             g, expanded = stack.pop()
             if g <= TRUE:

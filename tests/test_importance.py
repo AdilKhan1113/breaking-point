@@ -22,7 +22,7 @@ def analyse(g, overrides=None, failed=(), model="independent", scale=1.0):
     cm = ind if model == "independent" else compile_model(g, correlated_model(g, sc))
     cond = Conditioned(cm, sc.failed)
     cuts = bdd_cut_sets(ind, sc.failed)
-    return cond, {r.study: r for r in importance(cond, cuts)}, sc
+    return cond, {r.study: r for r in importance(cond, cuts, study_space=ind)}, sc
 
 
 @settings(max_examples=200)
@@ -219,3 +219,29 @@ def test_explaining_away_can_make_birnbaum_negative():
     # without the observation, positive association holds again
     _, imp0, _ = analyse(g, model="correlated")
     assert all(r.birnbaum >= -1e-15 for r in imp0.values())
+
+
+@settings(max_examples=100)
+@given(argument_maps(max_studies=8, with_groups=True, p_min=0.05, p_max=0.95), st.data())
+def test_fast_paths_match_general_bdd_paths(m, data):
+    """Derivative cofactors and the shock mixture agree with plain restricts and BDD unions."""
+    from breakingpoint.importance import conditional_on_study, conditionals, fussell_vesely
+
+    g = compile_graph(m)
+    failed = data.draw(st.sets(st.sampled_from(g.studies), max_size=1))
+    cond, _, sc = analyse(g, failed=failed, model="correlated")
+    ind = compile_model(g, independent_model(g, sc))
+    live = [s for s in g.studies if s not in failed]
+    fast = conditionals(cond, live)
+    for s in live:
+        slow = conditional_on_study(cond, s)
+        for a, b in zip(fast[s], slow, strict=True):
+            assert (a is None) == (b is None)
+            if a is not None:
+                assert a == pytest.approx(b, abs=1e-9)
+    if cond.p_holds() < 1 - 1e-9:
+        cuts = bdd_cut_sets(ind, failed)
+        quick = fussell_vesely(cond, cuts, live, study_space=ind)
+        general = fussell_vesely(cond, cuts, live, study_space=None)
+        for s in live:
+            assert quick[s] == pytest.approx(general[s], abs=1e-9)

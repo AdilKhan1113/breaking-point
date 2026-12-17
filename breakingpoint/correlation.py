@@ -27,6 +27,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Literal
 
+import numpy as np
+from numpy.typing import NDArray
+
 from breakingpoint.model import ArgumentGraph
 
 #: Prefix of shock event ids. '/' can't appear in node ids, so these never collide with studies.
@@ -274,3 +277,55 @@ def build_model(graph: ArgumentGraph, scenario: Scenario, name: ModelName) -> Re
     if name == "independent":
         return independent_model(graph, scenario)
     return correlated_model(graph, scenario)
+
+
+#: Above this many active groups the 2^k mixture is not used (callers fall back to BDDs).
+MAX_MIXTURE_GROUPS = 16
+
+
+class ShockMixture:
+    """Condition on which shocks happened; given that, every study fails independently.
+
+    This is the classical way to solve a common-cause shock model analytically. With k active
+    groups there are 2^k shock combinations σ, each with weight w_σ = ∏ s_g or (1 − s_g). Given
+    σ, study j fails with probability 1 if one of its groups was shocked, else 1 − r_j. Any
+    probability that is easy under independence is then a weighted sum over σ, computed as one
+    NumPy dot product over the 2^k combinations.
+
+    The engine's headline figures still come from the augmented BDD; the mixture is used for
+    quantities defined through study-level sets (Fussell–Vesely, joint failure of a cut set),
+    and tests check it against the BDD and brute force.
+    """
+
+    def __init__(self, graph: ArgumentGraph, model: ReliabilityModel) -> None:
+        groups = model.shock_groups()
+        if len(groups) > MAX_MIXTURE_GROUPS:
+            raise ValueError(f"too many active groups for the mixture ({len(groups)})")
+        self.groups = groups
+        k = len(groups)
+        configs = ((np.arange(2**k)[:, None] >> np.arange(k)) & 1).astype(bool)  # (2^k, k)
+        s = np.array([model.events[shock_event_id(g)].p_fail for g in groups])
+        self.weights = np.prod(np.where(configs, s, 1.0 - s), axis=1) if k else np.ones(1)
+        self.configs = configs
+        col = {g: i for i, g in enumerate(groups)}
+        self.fail: dict[str, NDArray[np.float64]] = {}
+        for st in graph.studies:
+            own_fail = model.events[st].p_fail
+            hit = np.zeros(len(self.weights), dtype=bool)
+            for ev in model.study_events[st][1:]:
+                hit |= configs[:, col[model.events[ev].ref]]
+            self.fail[st] = np.where(hit, 1.0, own_fail)
+        self.shock: dict[str, NDArray[np.float64]] = {
+            shock_event_id(g): configs[:, col[g]].astype(float) for g in groups
+        }
+
+    def joint_failure(self, members: Iterable[str], failed: Iterable[str] = ()) -> float:
+        """P(every member fails and every ``failed`` study fails), unconditional.
+
+        A member is a study id (fails for any reason) or a shock event id (the shock happens).
+        O(|members| · 2^k).
+        """
+        vec = np.array(self.weights, copy=True)
+        for m in set(members) | set(failed):
+            vec *= self.shock[m] if m in self.shock else self.fail[m]
+        return float(vec.sum())

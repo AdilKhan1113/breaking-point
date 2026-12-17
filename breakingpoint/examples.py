@@ -73,6 +73,14 @@ def list_examples() -> list[dict[str, str]]:
     return out
 
 
+def example_text(name: str) -> str | None:
+    """The original file text of a file-based example (keeps its comments), else ``None``."""
+    if name.startswith("textbook/"):
+        return None
+    get_example(name)  # validates the name and the content
+    return (examples_dir() / f"{name}.yaml").read_text(encoding="utf-8")
+
+
 def get_example(name: str) -> ArgumentMap:
     """Load one example by name. Raises ``KeyError`` for an unknown name."""
     if name.startswith("textbook/"):

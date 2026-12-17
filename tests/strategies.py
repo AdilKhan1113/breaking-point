@@ -169,3 +169,78 @@ def random_map(
         "groups": groups,
     }
     return ArgumentMap.model_validate(data)
+
+
+def realistic_map(seed: int, n_studies: int = 40) -> ArgumentMap:
+    """An argument-shaped map for benchmarks: a few lines of evidence, each with sub-claims.
+
+    Conclusion (OR or 2-of-n over 3–4 lines) → lines (AND or KOFN over 2–3 sub-claims) →
+    sub-claims (mostly k-of-n over 3–6 studies). About 15% of studies support two sub-claims,
+    and 5 correlation groups (labs, datasets, methods) each cover several studies.
+    """
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    n_lines = int(rng.integers(3, 5))
+    lines = [f"L{i}" for i in range(n_lines)]
+    subs: list[tuple[str, str]] = []
+    for line in lines:
+        for j in range(int(rng.integers(2, 4))):
+            subs.append((f"{line}.{j}", line))
+    studies = [f"S{i}" for i in range(n_studies)]
+    supports: dict[str, list[str]] = {s: [] for s in studies}
+    for i, s in enumerate(studies):
+        supports[s].append(subs[i % len(subs)][0])
+        if rng.random() < 0.15:
+            other = subs[int(rng.integers(len(subs)))][0]
+            if other not in supports[s]:
+                supports[s].append(other)
+    kids: dict[str, int] = {}
+    for s in studies:
+        for t in supports[s]:
+            kids[t] = kids.get(t, 0) + 1
+
+    def gate(n: int, kofn_bias: float) -> dict:
+        if n >= 3 and rng.random() < kofn_bias:
+            return {"gate": "KOFN", "k": int(rng.integers(2, n))}
+        return {"gate": str(rng.choice(["AND", "OR"]))}
+
+    groups = {
+        f"grp{j}": {"shock": float(rng.uniform(0.02, 0.08)), "text": "shared source"}
+        for j in range(5)
+    }
+    member = {
+        s: sorted({str(g) for g in rng.choice(sorted(groups), size=int(rng.integers(0, 3)))})
+        for s in studies
+    }
+    data = {
+        "version": 1,
+        "title": f"benchmark {seed}",
+        "conclusion": {"id": "C", "text": "conclusion", **gate(n_lines, 0.5)},
+        "claims": [
+            {
+                "id": line,
+                "text": line,
+                "supports": ["C"],
+                **gate(sum(1 for _, p in subs if p == line), 0.5),
+            }
+            for line in lines
+        ]
+        + [
+            {"id": sid, "text": sid, "supports": [parent], **gate(kids.get(sid, 1), 0.7)}
+            for sid, parent in subs
+        ],
+        "studies": [
+            {
+                "id": s,
+                "text": s,
+                "p": float(rng.uniform(0.5, 0.9))
+                * math.prod(1 - groups[g]["shock"] for g in member[s]),
+                "groups": member[s],
+                "supports": supports[s],
+            }
+            for s in studies
+        ],
+        "groups": groups,
+    }
+    return ArgumentMap.model_validate(data)

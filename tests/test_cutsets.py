@@ -4,9 +4,24 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from breakingpoint.correlation import build_scenario, correlated_model, independent_model
-from breakingpoint.cutsets import bdd_cut_sets, bdd_path_sets, minimize, mocus, rank_sets
-from breakingpoint.exact import compile_model
+from breakingpoint.bdd import TRUE
+from breakingpoint.correlation import (
+    ShockMixture,
+    build_scenario,
+    correlated_model,
+    independent_model,
+)
+from breakingpoint.cutsets import (
+    SetWeights,
+    bdd_cut_sets,
+    bdd_path_sets,
+    best_sets,
+    minimize,
+    mocus,
+    rank_sets,
+    rank_sets_enumerated,
+)
+from breakingpoint.exact import Conditioned, compile_model
 from breakingpoint.model import compile_graph
 from tests import oracle
 from tests.strategies import argument_maps
@@ -105,22 +120,47 @@ def test_mocus_work_cap_marks_incomplete(demo_graph):
 def test_rank_sets_orders_and_truncates(demo_graph):
     cm, model = compiled(demo_graph)
     fam = bdd_cut_sets(cm)
-    q = {s: 1 - model.events[s].p_hold for s in model.events}
-
-    def prob(c):
-        out = 1.0
-        for s in c:
-            out *= q[s]
-        return out
-
-    ranked = rank_sets(fam, prob, cap=3)
+    scores = SetWeights.independent({s: 1 - model.events[s].p_hold for s in model.events})
+    ranked = rank_sets(fam, scores, cap=3)
     assert ranked.total == 4 and ranked.truncated and len(ranked.sets) == 3
     sizes = [len(s) for s, _ in ranked.sets]
     assert sizes == sorted(sizes)
     # {S3,S5}: 0.3*0.4 = 0.12 beats {S4,S5}: 0.25*0.4 = 0.10
     assert ranked.sets[0] == (frozenset({"S3", "S5"}), pytest.approx(0.12))
     assert ranked.sets[1][1] == pytest.approx(0.10)
-    full = rank_sets(fam, prob, cap=500)
+    # equal probabilities are ordered by ids
+    assert ranked.sets[2][0] == frozenset({"S1", "S3", "S4"})
+    full = rank_sets(fam, scores, cap=500)
     assert not full.truncated and full.min_size == 2
-    bounded = rank_sets(fam, prob, cap=500, enumeration_bound=1)
+    enumerated = rank_sets_enumerated(fam, scores.score, cap=500)
+    assert [s for s, _ in enumerated.sets] == [s for s, _ in full.sets]
+    bounded = rank_sets_enumerated(fam, scores.score, cap=500, enumeration_bound=1)
     assert len(bounded.sets) == 2  # one per size class
+    assert list(best_sets(fam, scores, 7)) == []
+
+
+@settings(max_examples=150)
+@given(argument_maps(max_studies=9, with_groups=True), st.integers(1, 6))
+def test_best_first_ranking_is_exact(m, cap):
+    """Best-first search returns exactly the top sets of a full sort, also under the shock mixture."""
+    g = compile_graph(m)
+    cm, model = compiled(g, "correlated")
+    fam = bdd_cut_sets(cm)
+    mixture = ShockMixture(g, model)
+    scores = SetWeights(mixture.weights, {**mixture.fail, **mixture.shock})
+    everything = sorted(
+        ((c, scores.score(c)) for c in fam.sets()), key=lambda t: (len(t[0]), -t[1])
+    )
+    ranked = rank_sets(fam, scores, cap)
+    assert len(ranked.sets) == min(cap, len(everything))
+    for (got, p_got), (_, p_exp) in zip(ranked.sets, everything, strict=False):
+        assert p_got == pytest.approx(p_exp, abs=1e-12)
+        assert p_got == pytest.approx(mixture.joint_failure(got), abs=1e-12)
+    # the scores are true joint probabilities: compare with the BDD
+    cond = Conditioned(cm)
+    for c, p in ranked.sets:
+        f = TRUE
+        for e in c:
+            holds = cm.study_holds[e] if e in cm.study_holds else cm.bdd.var(cm.level[e])
+            f = cm.bdd.and_(f, cm.bdd.not_(holds))
+        assert cond.prob(f) == pytest.approx(p, abs=1e-12)

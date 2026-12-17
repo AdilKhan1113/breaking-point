@@ -26,10 +26,14 @@ the BDD, so agreement between the two is strong evidence both are right.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+import heapq
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import combinations
 from typing import Literal
+
+import numpy as np
+from numpy.typing import NDArray
 
 from breakingpoint.bdd import BDD, FALSE, TRUE
 from breakingpoint.correlation import ReliabilityModel
@@ -121,17 +125,130 @@ class RankedSets:
     truncated: bool
 
 
-def rank_sets(
+@dataclass(frozen=True)
+class SetWeights:
+    """How to score a set: P(S) = Σ_σ weights[σ] · ∏_{e ∈ S} factors[e][σ].
+
+    With one component (σ ranges over a single value) this is a plain product of independent
+    probabilities. Under the shock model σ ranges over shock combinations
+    (:class:`~breakingpoint.correlation.ShockMixture`), which makes the members independent
+    given σ; observed failures are folded into ``weights``.
+    """
+
+    weights: NDArray[np.float64]
+    factors: Mapping[str, NDArray[np.float64]]
+
+    @staticmethod
+    def independent(probabilities: Mapping[str, float]) -> SetWeights:
+        """Score sets by the product of the given per-member probabilities."""
+        return SetWeights(
+            np.ones(1), {k: np.array([v], dtype=np.float64) for k, v in probabilities.items()}
+        )
+
+    def score(self, members: Iterable[str]) -> float:
+        """P(S) for one set. O(|S| · components)."""
+        vec = np.array(self.weights, copy=True)
+        for m in members:
+            vec = vec * self.factors[m]
+        return float(vec.sum())
+
+
+def best_sets(
+    family: SetFamilyZDD, scores: SetWeights, size: int
+) -> Iterator[tuple[frozenset[str], float]]:
+    """Yield the sets of one size in exactly descending probability (best-first search).
+
+    A dynamic programme gives, for each ZDD node z and remaining size k, an upper bound
+    M(z, k) on the product of factors any completion can reach (per component σ):
+    M(BASE, 0) = 1 and M(z, k) = max(M(lo, k), f_v · M(hi, k − 1)). A search state carries the
+    product of the members chosen so far; its priority Σ_σ w_σ · partial_σ · M_σ(z, k) never
+    underestimates what it can still reach, and equals the true value for a finished set. So
+    the first finished set popped from the max-heap is the most probable one left (the same
+    argument as A* search with an admissible heuristic). Work is roughly proportional to the
+    number of sets taken times the ZDD's depth, not to the size of the class.
+    """
+    zdd = family.zdd
+    names = family.names
+    comps = len(scores.weights)
+    ones = np.ones(comps)
+    zero = np.zeros(comps)
+    bound: dict[tuple[int, int], NDArray[np.float64]] = {}
+
+    def m(z: int, k: int) -> NDArray[np.float64]:
+        if z == BASE:
+            return ones if k == 0 else zero
+        if z == EMPTY or k < 0:
+            return zero
+        key = (z, k)
+        got = bound.get(key)
+        if got is None:
+            hi = scores.factors[names[zdd.var_of(z)]] * m(zdd.hi(z), k - 1)
+            got = np.maximum(m(zdd.lo(z), k), hi)
+            bound[key] = got
+        return got
+
+    counter = 0
+    heap: list[tuple[float, int, int, int, NDArray[np.float64], tuple[str, ...]]] = []
+
+    def push(z: int, k: int, partial: NDArray[np.float64], members: tuple[str, ...]) -> None:
+        nonlocal counter
+        sizes = zdd.count_by_size(z) if z > BASE else ([1] if z == BASE else [])
+        if not 0 <= k < len(sizes) or sizes[k] == 0:
+            return  # structurally no set of this size below z (zero-probability sets stay)
+        b = m(z, k)
+        priority = float(np.dot(scores.weights, partial * b))
+        counter += 1
+        heapq.heappush(heap, (-priority, counter, z, k, partial, members))
+
+    counts = zdd.count_by_size(family.root)
+    if size >= len(counts) or counts[size] == 0:
+        return
+    push(family.root, size, ones, ())
+    while heap:
+        neg, _, z, k, partial, members = heapq.heappop(heap)
+        if z == BASE:
+            yield frozenset(members), -neg
+            continue
+        name = names[zdd.var_of(z)]
+        push(zdd.lo(z), k, partial, members)
+        push(zdd.hi(z), k - 1, partial * scores.factors[name], (*members, name))
+
+
+def rank_sets(family: SetFamilyZDD, scores: SetWeights, cap: int = DEFAULT_CAP) -> RankedSets:
+    """The ``cap`` best sets: by size, then probability (descending), then ids.
+
+    Uses :func:`best_sets` per size class, smallest class first, so ranking is exact without
+    enumerating whole classes. Totals and the smallest size come from exact ZDD counts.
+    """
+    counts = family.zdd.count_by_size(family.root)
+    out: list[tuple[frozenset[str], float]] = []
+    for size, n in enumerate(counts):
+        if n == 0:
+            continue
+        if len(out) >= cap:
+            break
+        need = cap - len(out)
+        taken: list[tuple[frozenset[str], float]] = []
+        for item in best_sets(family, scores, size):
+            if len(taken) >= need and item[1] < taken[-1][1]:
+                break  # past the cap and past any tie with the last one kept
+            taken.append(item)
+        taken.sort(key=lambda t: (-t[1], sorted(t[0])))
+        out.extend(taken[:need])
+    total = sum(counts)
+    return RankedSets(tuple(out), total, family.min_size, total > len(out))
+
+
+def rank_sets_enumerated(
     family: SetFamilyZDD,
     probability: Callable[[frozenset[str]], float],
     cap: int = DEFAULT_CAP,
     enumeration_bound: int = 20_000,
 ) -> RankedSets:
-    """Rank sets by size, then by ``probability`` (descending), then by ids; keep ``cap``.
+    """Fallback ranking for scores that are not of :class:`SetWeights` form.
 
-    Size classes are enumerated smallest first. Ranking inside a class needs the whole class,
-    so the class that crosses the cap is enumerated up to ``enumeration_bound`` sets; past that
-    the ranking inside it is over the first sets found, and ``truncated`` is set as usual.
+    Enumerates each size class (up to ``enumeration_bound`` sets) and sorts it; used only when
+    there are too many shock groups for the mixture.
     """
     counts = family.zdd.count_by_size(family.root)
     out: list[tuple[frozenset[str], float]] = []

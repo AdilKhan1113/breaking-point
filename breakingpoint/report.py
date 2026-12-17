@@ -13,18 +13,21 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict
 from typing import Literal
 
+import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
 from breakingpoint import montecarlo
 from breakingpoint.bdd import DEFAULT_MAX_NODES, TRUE, BDDSizeError
 from breakingpoint.correlation import (
+    MAX_MIXTURE_GROUPS,
     SHOCK_PREFIX,
     ReliabilityModel,
     Scenario,
+    ShockMixture,
     build_scenario,
     correlated_model,
     independent_model,
@@ -35,12 +38,13 @@ from breakingpoint.correlation import (
 from breakingpoint.cutsets import (
     DEFAULT_CAP,
     RankedSets,
-    SetFamilyZDD,
+    SetWeights,
     bdd_cut_sets,
     bdd_path_sets,
     minimize,
     mocus,
     rank_sets,
+    rank_sets_enumerated,
 )
 from breakingpoint.exact import Conditioned, compile_model
 from breakingpoint.importance import StudyImportance, importance
@@ -215,19 +219,25 @@ def _pct(x: float) -> str:
 
 
 def _member(graph: ArgumentGraph, event_id: str) -> SetMember:
+    # model_construct skips re-validating values the engine produced itself (a hot path:
+    # up to three lists of 500 sets)
     if event_id.startswith(SHOCK_PREFIX):
         group = event_id.removeprefix(SHOCK_PREFIX)
-        return SetMember(id=group, kind="shock", label=f"shared flaw in {group}")
-    return SetMember(id=event_id, kind="study", label=graph.nodes[event_id].text)
+        return SetMember.model_construct(id=group, kind="shock", label=f"shared flaw in {group}")
+    return SetMember.model_construct(id=event_id, kind="study", label=graph.nodes[event_id].text)
 
 
 def _ranked(graph: ArgumentGraph, ranked: RankedSets) -> list[RankedSet]:
+    members_of: dict[str, SetMember] = {}
     out = []
     for members, prob in ranked.sets:
         ordered = sorted(members, key=lambda e: (e.startswith(SHOCK_PREFIX), _natural(e)))
+        for e in ordered:
+            if e not in members_of:
+                members_of[e] = _member(graph, e)
         out.append(
-            RankedSet(
-                members=[_member(graph, e) for e in ordered],
+            RankedSet.model_construct(
+                members=[members_of[e] for e in ordered],
                 size=len(members),
                 probability=_finite(prob),
             )
@@ -340,6 +350,21 @@ def _joint_failure_probability(cond: Conditioned, members: Iterable[str]) -> flo
         holds = cm.study_holds[e] if e in cm.study_holds else bdd.var(cm.level[e])
         f = bdd.and_(f, bdd.not_(holds))
     return cond.prob(f)
+
+
+def _cut_scores(cond: Conditioned) -> SetWeights | None:
+    """Scorer for correlated cut sets: P(all members fail | E) through the shock mixture.
+
+    Returns ``None`` when there are too many active groups for the mixture.
+    """
+    if len(cond.cm.model.shock_groups()) > MAX_MIXTURE_GROUPS:
+        return None
+    mixture = ShockMixture(cond.cm.graph, cond.cm.model)
+    weights = np.array(mixture.weights, copy=True)
+    for f in cond.failed:
+        weights = weights * mixture.fail[f]
+    weights = weights / weights.sum()
+    return SetWeights(weights, {**mixture.fail, **mixture.shock})
 
 
 def _independent_product(model: ReliabilityModel, members: Iterable[str], hold: bool) -> float:
@@ -520,22 +545,26 @@ def _analyze_exact(
 
     cap = options.cut_set_cap
     cut_ind_family = bdd_cut_sets(cm_ind, failed)
-    cut_ind_family_ranked = _rank(
-        cut_ind_family, lambda c: _independent_product(ind_model, c, False), cap
-    )
+    fail_p = {e.id: e.p_fail for e in ind_model.events.values()}
+    hold_p = {e.id: e.p_hold for e in ind_model.events.values()}
+    cut_ind_family_ranked = rank_sets(cut_ind_family, SetWeights.independent(fail_p), cap)
     cut_ind = _ranked(graph, cut_ind_family_ranked)
     if corr_model.shock_groups():
         cut_corr_family = bdd_cut_sets(cm_corr, failed)
-        cut_corr_ranked = _rank(
-            cut_corr_family, lambda c: _joint_failure_probability(cond_corr, c), cap
-        )
+        scores = _cut_scores(cond_corr)
+        if scores is not None:
+            cut_corr_ranked = rank_sets(cut_corr_family, scores, cap)
+        else:
+            cut_corr_ranked = rank_sets_enumerated(
+                cut_corr_family, lambda c: _joint_failure_probability(cond_corr, c), cap
+            )
         cut_corr = _ranked(graph, cut_corr_ranked)
     else:  # no active shocks: the correlated model is the independent one
         cut_corr_ranked, cut_corr = cut_ind_family_ranked, cut_ind
     path_family = bdd_path_sets(cm_ind, failed)
-    path_ranked = _rank(path_family, lambda c: _independent_product(ind_model, c, True), cap)
+    path_ranked = rank_sets(path_family, SetWeights.independent(hold_p), cap)
 
-    rows = importance(cond_corr, cut_ind_family)
+    rows = importance(cond_corr, cut_ind_family, study_space=cm_ind)
     nodes, limits, any_active = _common(graph, scenario, corr_model)
     n_ind = cut_ind_family_ranked.min_size
     n_corr = cut_corr_ranked.min_size
@@ -580,12 +609,6 @@ def _analyze_exact(
         warnings=warnings,
         elapsed_ms=0.0,
     )
-
-
-def _rank(
-    family: SetFamilyZDD, probability: Callable[[frozenset[str]], float], cap: int
-) -> RankedSets:
-    return rank_sets(family, probability, cap)
 
 
 def _analyze_montecarlo(

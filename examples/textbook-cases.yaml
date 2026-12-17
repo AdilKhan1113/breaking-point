@@ -1,0 +1,135 @@
+# Small argument maps whose answers are known in closed form.
+# Used in docs/MATH.md and in the golden tests (tests/test_golden.py), which check the engine
+# against each closed form to 1e-12. All studies here are abstract placeholders (A, B, C …).
+cases:
+  - name: series
+    title: "Series system: the conclusion needs every study"
+    closed_form: "P = p_A · p_B · p_C"
+    expected_p_holds: 0.504
+    argument:
+      version: 1
+      title: "Textbook: series system"
+      conclusion: { id: T, text: "All three findings are needed", gate: AND }
+      studies:
+        - { id: A, text: "Study A", p: 0.9, supports: [T] }
+        - { id: B, text: "Study B", p: 0.8, supports: [T] }
+        - { id: C, text: "Study C", p: 0.7, supports: [T] }
+
+  - name: parallel
+    title: "Parallel system: any one study is enough"
+    closed_form: "P = 1 − (1 − p_A)(1 − p_B)(1 − p_C)"
+    expected_p_holds: 0.994
+    argument:
+      version: 1
+      title: "Textbook: parallel system"
+      conclusion: { id: T, text: "Any one finding is enough", gate: OR }
+      studies:
+        - { id: A, text: "Study A", p: 0.9, supports: [T] }
+        - { id: B, text: "Study B", p: 0.8, supports: [T] }
+        - { id: C, text: "Study C", p: 0.7, supports: [T] }
+
+  - name: two-of-three
+    title: "2-of-3 system: at least two studies must hold"
+    closed_form: "P = p_A p_B (1 − p_C) + p_A (1 − p_B) p_C + (1 − p_A) p_B p_C + p_A p_B p_C"
+    expected_p_holds: 0.902
+    argument:
+      version: 1
+      title: "Textbook: 2-of-3 system"
+      conclusion: { id: T, text: "At least two findings hold", gate: KOFN, k: 2 }
+      studies:
+        - { id: A, text: "Study A", p: 0.9, supports: [T] }
+        - { id: B, text: "Study B", p: 0.8, supports: [T] }
+        - { id: C, text: "Study C", p: 0.7, supports: [T] }
+
+  - name: two-of-four-identical
+    title: "2-of-4 system with identical studies"
+    closed_form: "P = Σ_{i=2..4} C(4, i) p^i (1 − p)^(4 − i), p = 0.7"
+    expected_p_holds: 0.9163
+    argument:
+      version: 1
+      title: "Textbook: 2-of-4 system"
+      conclusion: { id: T, text: "At least two of four findings hold", gate: KOFN, k: 2 }
+      studies:
+        - { id: A, text: "Study A", p: 0.7, supports: [T] }
+        - { id: B, text: "Study B", p: 0.7, supports: [T] }
+        - { id: C, text: "Study C", p: 0.7, supports: [T] }
+        - { id: D, text: "Study D", p: 0.7, supports: [T] }
+
+  - name: bridge
+    title: "Bridge network: five studies, four minimal path sets, shared studies"
+    closed_form: >-
+      Pivot on the bridge study X:
+      P = p_X (1 − q_A q_B)(1 − q_D q_E) + q_X [1 − (1 − p_A p_D)(1 − p_B p_E)]
+    expected_p_holds: 0.924575
+    argument:
+      version: 1
+      title: "Textbook: bridge network"
+      description: "Minimal path sets {A,D}, {B,E}, {A,X,E}, {B,X,D}."
+      conclusion: { id: T, text: "Some path of findings connects the evidence", gate: OR }
+      claims:
+        - { id: AD, text: "Path A-D", gate: AND, supports: [T] }
+        - { id: BE, text: "Path B-E", gate: AND, supports: [T] }
+        - { id: AXE, text: "Path A-X-E", gate: AND, supports: [T] }
+        - { id: BXD, text: "Path B-X-D", gate: AND, supports: [T] }
+      studies:
+        - { id: A, text: "Study A", p: 0.9, supports: [AD, AXE] }
+        - { id: B, text: "Study B", p: 0.85, supports: [BE, BXD] }
+        - { id: X, text: "Bridge study X", p: 0.7, supports: [AXE, BXD] }
+        - { id: D, text: "Study D", p: 0.8, supports: [AD, BXD] }
+        - { id: E, text: "Study E", p: 0.75, supports: [BE, AXE] }
+
+  - name: shared-support
+    title: "One study shared by two lines: naive multiplication overstates confidence"
+    closed_form: "P = p_S [1 − (1 − p_A)(1 − p_B)]   (naive: 1 − (1 − p_A p_S)(1 − p_B p_S) = 0.7448)"
+    expected_p_holds: 0.644
+    argument:
+      version: 1
+      title: "Textbook: shared support"
+      conclusion: { id: T, text: "Either line is enough", gate: OR }
+      claims:
+        - { id: L1, text: "Line 1 needs A and S", gate: AND, supports: [T] }
+        - { id: L2, text: "Line 2 needs B and S", gate: AND, supports: [T] }
+      studies:
+        - { id: A, text: "Study A", p: 0.8, supports: [L1] }
+        - { id: B, text: "Study B", p: 0.6, supports: [L2] }
+        - { id: S, text: "Shared study S", p: 0.7, supports: [L1, L2] }
+
+  - name: two-lines
+    title: "Worked example: two independent lines, each needing two studies at 0.8"
+    closed_form: "Each line holds with 0.8² = 0.64; P = 1 − (1 − 0.64)² = 0.8704"
+    expected_p_holds: 0.8704
+    argument:
+      version: 1
+      title: "Worked example: two lines of evidence"
+      conclusion: { id: T, text: "Either line of evidence is enough", gate: OR }
+      claims:
+        - { id: LA, text: "Line A", gate: AND, supports: [T] }
+        - { id: LB, text: "Line B", gate: AND, supports: [T] }
+      studies:
+        - { id: A1, text: "Study A1", p: 0.8, supports: [LA] }
+        - { id: A2, text: "Study A2", p: 0.8, supports: [LA] }
+        - { id: B1, text: "Study B1", p: 0.8, supports: [LB] }
+        - { id: B2, text: "Study B2", p: 0.8, supports: [LB] }
+
+  - name: two-lines-shared-lab
+    title: "Worked example with a shared lab: A1 and B1 come from the same lab (shock 0.1)"
+    closed_form: >-
+      With probability s = 0.1 the lab shock breaks A1 and B1, and both lines fall. Otherwise
+      A1 and B1 hold with r = 0.8 / 0.9 each, so each line holds with 0.8 r and
+      P = (1 − s) [1 − (1 − 0.8 r)²] = 0.82488…; the independent answer is still 0.8704.
+    expected_p_holds: 0.8704
+    expected_p_holds_correlated: 0.8248888888888889
+    argument:
+      version: 1
+      title: "Worked example: two lines sharing a lab"
+      conclusion: { id: T, text: "Either line of evidence is enough", gate: OR }
+      claims:
+        - { id: LA, text: "Line A", gate: AND, supports: [T] }
+        - { id: LB, text: "Line B", gate: AND, supports: [T] }
+      studies:
+        - { id: A1, text: "Study A1", p: 0.8, groups: ["lab:shared"], supports: [LA] }
+        - { id: A2, text: "Study A2", p: 0.8, supports: [LA] }
+        - { id: B1, text: "Study B1", p: 0.8, groups: ["lab:shared"], supports: [LB] }
+        - { id: B2, text: "Study B2", p: 0.8, supports: [LB] }
+      groups:
+        lab:shared: { shock: 0.1, text: "A1 and B1 were run by the same lab" }

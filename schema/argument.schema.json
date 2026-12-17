@@ -1,0 +1,325 @@
+{
+  "$defs": {
+    "BetaPrior": {
+      "additionalProperties": false,
+      "description": "Uncertainty about a study's trust score, as a Beta(alpha, beta) distribution.",
+      "properties": {
+        "alpha": {
+          "exclusiveMinimum": 0.0,
+          "title": "Alpha",
+          "type": "number"
+        },
+        "beta": {
+          "exclusiveMinimum": 0.0,
+          "title": "Beta",
+          "type": "number"
+        }
+      },
+      "required": [
+        "alpha",
+        "beta"
+      ],
+      "title": "BetaPrior",
+      "type": "object"
+    },
+    "ClaimSpec": {
+      "additionalProperties": false,
+      "description": "An intermediate claim: a gate over the nodes that support it.",
+      "properties": {
+        "id": {
+          "description": "Identifier: letters, digits, '_', '.', ':' or '-', starting with a letter or digit.",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "gate": {
+          "$ref": "#/$defs/Gate"
+        },
+        "k": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Threshold for KOFN gates: 1 ≤ k ≤ inputs.",
+          "title": "K"
+        },
+        "supports": {
+          "description": "Ids of the claims or conclusion this claim supports.",
+          "items": {
+            "description": "Identifier: letters, digits, '_', '.', ':' or '-', starting with a letter or digit.",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]*$",
+            "type": "string"
+          },
+          "title": "Supports",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "gate"
+      ],
+      "title": "ClaimSpec",
+      "type": "object"
+    },
+    "ConclusionSpec": {
+      "additionalProperties": false,
+      "description": "The single top node of the argument. It is also a gate.",
+      "properties": {
+        "id": {
+          "description": "Identifier: letters, digits, '_', '.', ':' or '-', starting with a letter or digit.",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "gate": {
+          "$ref": "#/$defs/Gate"
+        },
+        "k": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Threshold for KOFN gates: 1 ≤ k ≤ inputs.",
+          "title": "K"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "gate"
+      ],
+      "title": "ConclusionSpec",
+      "type": "object"
+    },
+    "Gate": {
+      "description": "How a claim combines its supports.",
+      "enum": [
+        "AND",
+        "OR",
+        "KOFN"
+      ],
+      "title": "Gate",
+      "type": "string"
+    },
+    "GroupSpec": {
+      "additionalProperties": false,
+      "description": "A correlation group: studies that can fail together through one shared flaw.",
+      "properties": {
+        "shock": {
+          "description": "Probability of a flaw that breaks every study in the group.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Shock",
+          "type": "number"
+        },
+        "text": {
+          "default": "",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "shock"
+      ],
+      "title": "GroupSpec",
+      "type": "object"
+    },
+    "StudySpec": {
+      "additionalProperties": false,
+      "description": "A basic event: one study whose finding holds with probability ``p``.",
+      "properties": {
+        "id": {
+          "description": "Identifier: letters, digits, '_', '.', ':' or '-', starting with a letter or digit.",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "p": {
+          "description": "Probability that the study's finding holds.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "P",
+          "type": "number"
+        },
+        "groups": {
+          "items": {
+            "description": "Correlation group name, for example 'lab:smith' or 'dataset:mturk-2014'.",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]*$",
+            "type": "string"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "supports": {
+          "items": {
+            "description": "Identifier: letters, digits, '_', '.', ':' or '-', starting with a letter or digit.",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]*$",
+            "type": "string"
+          },
+          "title": "Supports",
+          "type": "array"
+        },
+        "citation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Citation"
+        },
+        "doi": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Doi"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        },
+        "beta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BetaPrior"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "p"
+      ],
+      "title": "StudySpec",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A complete argument map, as written in YAML.",
+  "properties": {
+    "version": {
+      "const": 1,
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "conclusion": {
+      "$ref": "#/$defs/ConclusionSpec"
+    },
+    "claims": {
+      "items": {
+        "$ref": "#/$defs/ClaimSpec"
+      },
+      "title": "Claims",
+      "type": "array"
+    },
+    "studies": {
+      "items": {
+        "$ref": "#/$defs/StudySpec"
+      },
+      "minItems": 1,
+      "title": "Studies",
+      "type": "array"
+    },
+    "groups": {
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9_.:\\-]*$": {
+          "$ref": "#/$defs/GroupSpec"
+        }
+      },
+      "propertyNames": {
+        "description": "Correlation group name, for example 'lab:smith' or 'dataset:mturk-2014'.",
+        "maxLength": 64,
+        "minLength": 1
+      },
+      "title": "Groups",
+      "type": "object"
+    }
+  },
+  "required": [
+    "title",
+    "conclusion",
+    "studies"
+  ],
+  "title": "ArgumentMap",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

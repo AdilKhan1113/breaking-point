@@ -1,0 +1,51 @@
+# Fictional demo map. Zentrolin does not exist; neither do these studies, labs or panels.
+# It differs from the example in PROMPT.md §3 in one deliberate way (see docs/PLAN.md, S1):
+# S5 also draws on the shared survey panel, and that panel's shock starts at 0. Turning the
+# panel-x shock up then makes one shared flaw a single-point cut set (demo story, step 4).
+version: 1
+title: "Demo: Does the fictional compound Zentrolin improve memory?"
+description: "Fictional example for demonstrating the engine. Not real research."
+conclusion:
+  id: C
+  text: "Zentrolin improves short-term memory in adults (fictional)"
+  gate: OR            # either line of evidence is enough
+claims:
+  - id: L1
+    text: "Lab experiments show the effect (fictional)"
+    gate: AND
+    supports: [C]
+  - id: L2
+    text: "Field data show the effect (fictional)"
+    gate: KOFN
+    k: 2
+    supports: [C]
+studies:
+  - id: S1
+    text: "Lab study A (fictional)"
+    p: 0.8
+    groups: [lab:north, method:self-report]
+    supports: [L1]
+  - id: S2
+    text: "Lab study B (fictional)"
+    p: 0.8
+    groups: [lab:north]
+    supports: [L1]
+  - id: S3
+    text: "Field study C (fictional)"
+    p: 0.7
+    groups: [dataset:panel-x]
+    supports: [L2]
+  - id: S4
+    text: "Field study D (fictional)"
+    p: 0.75
+    groups: [dataset:panel-x]
+    supports: [L2]
+  - id: S5
+    text: "Field study E (fictional)"
+    p: 0.6
+    groups: [dataset:panel-x]
+    supports: [L2, L1]   # shared: supports both lines
+groups:
+  lab:north: { shock: 0.10, text: "Same lab, same analysis pipeline (fictional)" }
+  dataset:panel-x: { shock: 0.0, text: "Same survey panel (fictional); no shared flaw suspected yet" }
+  method:self-report: { shock: 0.05, text: "Self-reported memory measures (fictional)" }

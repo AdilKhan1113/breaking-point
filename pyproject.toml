@@ -47,7 +47,10 @@ extend-exclude = ["web"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "C4", "PT"]
-ignore = ["RUF001", "RUF002", "RUF003"]  # Greek letters and maths symbols in docstrings are intended
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # Greek letters and maths symbols in docstrings are intended
+    "N806",  # P, Q, P₁ follow the maths notation of docs/MATH.md
+]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["PT018", "E501"]  # compound asserts read naturally in property tests

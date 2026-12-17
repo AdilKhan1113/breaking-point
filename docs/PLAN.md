@@ -95,6 +95,18 @@ bound) the class that crosses the cap. `truncated` and the exact total are alway
 **S11. Beta uncertainty with correlation (§2.10).** A drawn `p_i` can exceed `∏(1−s_g)`. I cap
 such draws at the limit and report how many were capped, rather than silently changing the prior.
 
+**S12. The calibration bounds how big the "independence gap" can be, and the gap can be
+negative.** Because each study's overall reliability is held at `p_i`, a group's shock can be at
+most `1 − p_i` for its most trusted member. With the demo's trust values (0.6–0.8) the correlated
+figure moves by a few points, not the "9 points" the demo story uses for illustration. And
+correlation is not always bad news: inside an AND line, studies that fail together also *hold*
+together, which raises P(line holds). Correlation hurts *redundancy*: it bites when a shared flaw
+reaches across lines that were supposed to back each other up. I kept the engine honest and
+adjusted the fictional demo so one group (self-report) spans both lines; the UI phrases the gap
+with its sign ("overstates" / "understates"). The worked example in How it works (two lines,
+one shared lab) shows a 4.6-point drop, and a map with many redundant lines from one lab shows
+how large the gap can get.
+
 ## Risks
 
 | ID | Risk | Mitigation |

@@ -79,7 +79,7 @@ conclusion, which the spec separately calls a warning. I read the error case as 
 conclusion) that nothing supports", i.e. a gate with no inputs, which has no defined value.
 
 **S8. The Monte Carlo coverage bar is tight.** With a nominal 95% interval, the number of covered
-runs out of 100 is roughly Binomial(100, 0.95), and P(X ≤ 92) ≈ 12%. A fixed seed list makes the
+runs out of 100 is roughly Binomial(100, 0.95), and P(X ≤ 92) ≈ 13% (exact binomial tail: 0.128). A fixed seed list makes the
 test deterministic, but whether a given list passes is luck, and tuning seeds until it passes
 would be p-hacking. I fix seeds 0–99 before running the test and report the result honestly.
 
@@ -119,3 +119,14 @@ how large the gap can get.
 | R6 | Front-end and API drift | JSON Schema generated from the Pydantic models and checked in a test; TS types mirror the result model |
 | R7 | Deployment needs the owner's accounts | I add Vercel/Netlify and Render/Fly config and document the steps; the owner presses deploy |
 | R8 | Inventing facts in the real-case template | Template contains only structure, `TODO` fields and guidance comments; the loader refuses any `TODO` value |
+
+## Status
+
+| Milestone | State | Notes |
+|---|---|---|
+| M1 | Done | CLI prints P(holds); golden tests to 1e-12; BDD = brute force on 500 DAGs |
+| M2 | Done | Both cut-set methods agree with brute force; importance tests; CLI shows breaking point and "replicate next" |
+| M3 | Done | Marginal preservation; MC coverage 94/100 on seeds 0–99; auto fallback |
+| M4 | Done | API tests; benchmark 90–185 ms at 40 studies (target 300 ms) |
+| M5 | Done | Playwright demo-story tests pass; the five steps of §10 work in the browser |
+| M6 | Done except deployment | Beta uncertainty, text summary, docs, GIF, CI and deployment configs are in place. Deploying needs the owner's Render and Vercel/Netlify accounts (R7), so there is no live URL yet; the Dockerfile was not built here (no Docker daemon in the build environment), though the same `uv sync --frozen --no-dev --extra api` install was run and imports cleanly. |

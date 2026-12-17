@@ -152,6 +152,7 @@ class ValidationReport:
 
     @property
     def ok(self) -> bool:
+        """True when there are no errors (warnings are allowed)."""
         return not self.errors
 
 

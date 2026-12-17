@@ -136,6 +136,7 @@ def print_report(r: AnalysisResult, top: int) -> None:
 
 
 def cmd_analyze(args: argparse.Namespace) -> int:
+    """``analyze``: run the full analysis and print a report (or JSON). Returns an exit code."""
     graph = _load(args.file, args.case)
     options = AnalysisOptions(
         mode=args.mode,
@@ -157,6 +158,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
+    """``validate``: print every error and warning; exit code 0 when the map is valid."""
     report = check(parse_text(Path(args.file).read_text(encoding="utf-8")))
     for issue in report.errors:
         print(f"error: {issue}")
@@ -168,6 +170,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
 
 
 def cmd_schema(args: argparse.Namespace) -> int:
+    """``schema``: print the JSON Schema generated from the Pydantic models."""
     sys.stdout.write(json_schema_text())
     return 0
 

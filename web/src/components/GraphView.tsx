@@ -170,7 +170,6 @@ export function GraphView({ result, onToggleStudy, onSelectNode, selected }: Pro
     const cy = cytoscape({
       container: container.current,
       style: stylesheet(animate),
-      wheelSensitivity: 0.3,
       minZoom: 0.3,
       maxZoom: 2.5,
       boxSelectionEnabled: false,

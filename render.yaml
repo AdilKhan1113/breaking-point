@@ -1,0 +1,11 @@
+# Render blueprint for the API (free tier). The front end is deployed separately (web/).
+services:
+  - type: web
+    name: breaking-point-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: BREAKINGPOINT_CORS_ORIGINS
+        sync: false # set to the front end's URL, for example https://your-app.vercel.app

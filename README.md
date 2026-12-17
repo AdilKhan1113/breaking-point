@@ -1,6 +1,6 @@
 # Breaking Point
 
-[![CI](https://github.com/OWNER/breaking-point/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/breaking-point/actions/workflows/ci.yml)
+[![CI](https://github.com/AdilKhan1113/breaking-point/actions/workflows/ci.yml/badge.svg)](https://github.com/AdilKhan1113/breaking-point/actions/workflows/ci.yml)
 ![tests](https://img.shields.io/badge/tests-hypothesis%20%2B%20golden%20%2B%20e2e-blue)
 ![coverage](https://img.shields.io/badge/coverage-%E2%89%A590%25%20enforced-brightgreen)
 
@@ -14,8 +14,7 @@ study matters most, and how much shared labs, datasets and methods should lower 
 
 ![The 60-second demo: the fictional demo opens at 79%, failing the top cut set collapses the conclusion, and turning up a shared-dataset flaw makes it a single-point cut set](docs/images/demo.gif)
 
-> Replace `OWNER` in the badge links with your GitHub user or organisation once the repository is
-> pushed. The demo map is **fictional**: Zentrolin, its studies, labs and panels do not exist.
+> The demo map is **fictional**: Zentrolin, its studies, labs and panels do not exist.
 
 ## Why this matters
 

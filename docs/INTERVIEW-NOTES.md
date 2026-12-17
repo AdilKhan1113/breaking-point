@@ -87,6 +87,6 @@ right is the whole point of the tool.
 * Performance on realistic maps came from algorithms rather than micro-optimisation: one-pass BDD
   derivatives for all cofactors, conditioning on the common causes (a 2ᵏ mixture in NumPy), and
   best-first search over the ZDD for exact top-k cut sets. That took the worst 40-study map from
-  1.8 s to under 0.2 s.
+  1.8 s to under 0.25 s.
 * Evidence: `breakingpoint/exact.py`, `examples/textbook-cases.yaml` (shared-support and bridge
   cases), `tests/test_api.py::test_benchmark_40_studies_under_300ms`.

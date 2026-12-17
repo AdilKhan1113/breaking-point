@@ -28,4 +28,4 @@ One line each: the decision, then the reason. Larger issues with the spec are in
 - **Pruning in best-first search is structural (ZDD counts), not by bound.** Hypothesis found a minimal cut set with probability 0 (a study with trust 1) that a bound-based prune dropped.
 - **Result objects for cut sets are built with `model_construct`.** They are produced by the engine itself; re-validating ~13,000 small objects cost a quarter of the response time.
 - **The benchmark skips itself under coverage tracing.** CI runs it in a separate step without `--cov`.
-- **Benchmark maps come from `tests/strategies.realistic_map`**: 3–4 lines of evidence, 2–3 sub-claims each, mostly k-of-n gates, ~15% shared studies and 5 correlation groups. Measured: 90–185 ms per request through the HTTP layer for 40 studies (seeds 0–9).
+- **Benchmark maps come from `tests/strategies.realistic_map`**: 3–4 lines of evidence, 2–3 sub-claims each, mostly k-of-n gates, ~15% shared studies and 5 correlation groups. Measured per request through the HTTP layer for 40 studies (seeds 0–9): 59–226 ms on GitHub's CI runner, 64–246 ms across local runs.

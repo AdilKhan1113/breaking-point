@@ -161,7 +161,8 @@ cd web && npx vitest run && npx playwright test
   brute force on 500 graphs; monotonicity and bounds; cut sets equal brute force and MOCUS and are
   minimal; path sets intersect cut sets; importance measures against direct calculation;
   marginal preservation under the shock model; Monte Carlo coverage.
-* API tests, a benchmark (40 studies in 90–185 ms through the HTTP layer; target 300 ms), front-end
+* API tests, a benchmark (40 studies in 59–226 ms through the HTTP layer on GitHub's CI runner;
+  target 300 ms), front-end
   unit tests and a Playwright test of the demo story.
 * CI (`.github/workflows/ci.yml`) runs ruff, `mypy --strict`, all of the above, and fails below
   90% coverage on `breakingpoint/`.

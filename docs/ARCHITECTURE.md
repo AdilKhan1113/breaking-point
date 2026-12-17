@@ -87,7 +87,8 @@ the BDD in the tests.
 
 Target: under 300 ms per request for maps of up to 40 studies (`tests/test_api.py`, marked
 `slow`, run in CI without coverage tracing). Measured through the HTTP layer on ten generated
-argument-shaped maps (`tests/strategies.realistic_map`): **90–185 ms**. Getting there took
+argument-shaped maps (`tests/strategies.realistic_map`): **59–226 ms** on GitHub's CI runner
+(64–246 ms across local runs). Getting there took
 algorithmic changes, not micro-tuning (details in `DECISIONS.md`):
 
 * one-pass BDD derivatives give every study's cofactor at once;

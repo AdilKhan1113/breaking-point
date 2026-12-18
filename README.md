@@ -165,7 +165,8 @@ cd web && npx vitest run && npx playwright test
   target 300 ms), front-end
   unit tests and a Playwright test of the demo story.
 * CI (`.github/workflows/ci.yml`) runs ruff, `mypy --strict`, all of the above, and fails below
-  90% coverage on `breakingpoint/`.
+  90% coverage on `breakingpoint/`. It also builds the API's Docker image, starts it and analyses
+  the demo map through it, so the deployment image is tested on every push.
 
 ## Deployment
 

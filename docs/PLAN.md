@@ -129,4 +129,4 @@ how large the gap can get.
 | M3 | Done | Marginal preservation; MC coverage 94/100 on seeds 0–99; auto fallback |
 | M4 | Done | API tests; benchmark 59–226 ms at 40 studies on the CI runner (target 300 ms) |
 | M5 | Done | Playwright demo-story tests pass; the five steps of §10 work in the browser |
-| M6 | Done except deployment | Beta uncertainty, text summary, docs, GIF, CI and deployment configs are in place. CI passes on GitHub (all three jobs). Deploying needs the owner's Render and Vercel/Netlify accounts (R7), so there is no live URL yet; the Dockerfile was not built here (no Docker daemon in the build environment), though the same `uv sync --frozen --no-dev --extra api` install was run and imports cleanly. |
+| M6 | Done except deployment | Beta uncertainty, text summary, docs, GIF, CI and deployment configs are in place. CI passes on GitHub (all four jobs), including a job that builds the API's Docker image, starts it and analyses the demo map through it. Deploying needs the owner's Render and Vercel/Netlify accounts (R7), so there is no live URL yet. |
